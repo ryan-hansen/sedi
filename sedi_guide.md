@@ -1,24 +1,63 @@
-# SEDI Implementation Guide
+# SEDI Implementation Guide — Part 1: SEDI Credentials and Exchange
 
-version 0.2.3  2026/10/23
+version 0.2.4  2026/12/17
+
+This is Part 1 of the [SEDI Implementation Guide](README.md). Part 2, [KERI Infrastructure Stack](keri_stack_guide.md), describes the services that run SEDI in practice. Part 3, [Deploying the KERI Stack](deployment_guide.md), covers host-agnostic deployment.
 
 ## Introduction
-The term ACDC stands for Authentic Chained Data Container. It is the supporting format and protocol used for SEDI. The ACDC protocol is an open standard with open-source tooling. The ACDC specification is dependent on and leverages both the KERI and CESR specifications. The specifications may be found here [ACDC Specification](https://trustoverip.github.io/kswg-acdc-specification/), [KERI Specification](https://trustoverip.github.io/kswg-keri-specification/), and [CESR Specification](https://trustoverip.github.io/kswg-cesr-specification/). Working code that generates the schemas and ACDC examples can be found here [Working example generation code](https://github.com/WebOfTrust/keripy/tree/main/tests/sedi).
 
-In this guide, the term *citizen* refers to persons issued State Endorsed Digital Identity (SEDI) entitlements. In some cases, a *citizen* may not technically be a citizen but may be a visitor or have temporary residence status.  The term *citizen* is used generically to refer to anyone who receives a SEDI, i.e., a citizen-sourced, state-endorsed digital identity. When more specificity is required, the guild will further qualify the citizen status. Fields in a citizen's core identity ACDC provide their citizenship status. The term *State* (capitalized) refers to the *State of Utah* or another state running a SEDI program using the ACDCs outlined in this guide. An *entitlement* generally refers to an ACDC issued by the State or one of its delegated agents. An entitlement may be a credential or license or some other instrument. 
+The target audience for this guide is SEDI implementers, i.e. the engineers building wallets, credential issuing systems, and verification systems. It assumes familiarity with the SEDI program and focuses on the open protocols and data formats used to implement it, including the following:
 
-The key detail in SEDI is that the citizen's identifier is an AID (autonomic IDentifier) that the citizen fully controls. An AID is a cryptographically derived pseudonym or cryptonym for short. Control over the AID cryptonym is via private cryptographic keys. Whoever controls the keys controls the identifier. Euphemistically, AIDs support the concept of "my keys, my identity or not my keys, not my identity". This requires citizens to manage their keys. KERI (Key Event Receipt Infrastructure) is an open protocol that lets any entity fully control its identity (identifiers) through a fault-tolerant, decentralized key management infrastructure. ACDCs are built on top of KERI. 
+  - How identifiers are controlled
+  - How entitlements are expressed
+  - How authority is delegated
+  - How issuance and presentation are exchanged.
 
-The State and its agents all have their own AIDs. They use these to issue entitlements to citizens.
-A citizen can then present a State-issued entitlement to a 2nd party, which can cryptographically verify that the State authentically issued it and that the citizen authentically presented it.
+### Protocol stack
 
-KERI and ACDCs support two unique, vitally important properties for SEDI. These are *perpetual identity* and *perpetually verifiable issuance*.  
+KERI for SEDI is implemented on open standards. The KERI Foundation provides a suite of open-source libraries and services that is intended as reference or as scaffolding for a production deployment. Each layer in the stack has a distinct job:
 
-*Perpetual identity* means that the controller of the identifier(s) (AIDs) associated with that identity can maintain control in perpetuity despite continuing rotations of the keys that control those identifier(s) (AIDs). This property enables true decentralization of digital identity. True perpetual identity means a citizen does not rely on or remain beholden to trusted third parties (such as the State) to create and maintain control over their own digital identity. 
+| Layer | Standard | Role in SEDI |
+|-------|----------|--------------|
+| **Key infrastructure** | [KERI](https://trustoverip.github.io/kswg-keri-specification/) | Autonomic identifiers (AIDs), key event logs (KELs), witnesses, watchers, and the mechanisms that keep control of an identifier perpetual despite key rotation |
+| **Wire encoding** | [CESR](https://trustoverip.github.io/kswg-cesr-specification/) | Encoding for cryptographic primitives and for the streams that carry KERI and ACDC messages |
+| **Credentials** | [ACDC](https://trustoverip.github.io/kswg-acdc-specification/) | The format for SEDI entitlements: attributes, edges (chained delegations), rules, graduated disclosure, and registry-backed dynamic state |
+| **Exchange** | [IPEX](https://trustoverip.github.io/kswg-acdc-specification/#issuance-and-presentation-exchange-ipex)| The conversation meta-protocol for negotiating disclosure and delivering credentials between issuer and issuee or holder and verifier |
 
-*Perpetually verifiable issuance* means that an issuing entity such as the State can issue an endorsement from their identifier(s) (AIDs) that refer to a citizen's identifier(s) (AIDs) where such endorsement may be verified by some party in perpetuity despite continuing rotations of the Issuer's keys that control their own identifiers (AIDs). This property enables persistent entitlements whose lifespan is not limited by the cryptoperiod (lifespan) of their cryptographic keys. Once issued, a citizen can use the entitlement without continuing reliance on the State. This removes the centralizing force of entitlements that must be reissued on short time scales determined by the cryptoperiod of the Issuer keys, not the entitlement's legal requirements. Such cryptoperiod-driven reissuance essentially forces citizens to keep interacting with, and relying on, the State to use the entitlements. Such reliance would effectively defeat citizen control over their digital identity. Therefore, such reliance would conflict with the legal requirements set forth in the SEDI legislation. 
+ACDC depends on KERI and CESR. IPEX is a meta-protocol described in the ACDC spec. Working code that demonstrates ACDC examples using SEDI schemas and use cases lives in [keripy `tests/sedi`](https://github.com/WebOfTrust/keripy/tree/main/tests/sedi). Further details about the KERI infrastructure stack are covered in [Part 2](keri_stack_guide.md).
+
+### Identifiers: AIDs and KELs
+
+The central *unit* of the KERI SEDI ecosystem is an **AID** (autonomic identifier): a cryptographically derived pseudonym (cryptonym). Each AID is created with an associated set of private keys.  Whoever controls the keys controls the identifier. Citizens, the State, Organizational Units, Issuing Agents, and verifiers each have one or more AIDs.  
+
+Each AID has a *Key Event Log* (KEL): an append-only, cryptographically chained history of events that pertain to that AID. The AIDs KEL itself--not a certificate authority or global ledger--is the root of trust for that AID. KERI is the protocol that makes key management for AIDs fault-tolerant and perpetual. In KERI, entitlements are issued as ACDCs from one AID (issuer) to another AID (issuee). That issuance is recorded as a perpetually verifiable cryptographically signed event in the issuer's KEL.
+
+### Properties required by SEDI
+
+KERI and ACDCs provide two properties that SEDI depends on: *perpetual identity* and *perpetually verifiable issuance*.
+
+*Perpetual identity* means that the controller of the AID (or AIDs) associated with that entity can maintain control in perpetuity despite continuing rotations of the associated keys. This property enables true decentralization of digital identity. True perpetual identity means a citizen does not rely on or remain beholden to trusted third parties (such as the State) to create and maintain control over their own digital identity.
+
+*Perpetually verifiable issuance* means that an issuing entity such as the State can issue endorsements from their AID that refer to a citizen's AID(s) in such a way that those endorsements may be verified in perpetuity despite continuing rotations of the Issuer's keys. This property enables persistent entitlements whose lifespan is not limited by the cryptoperiod (lifespan) of their cryptographic keys. Once issued, a citizen can use the entitlement without continuing reliance on the State. This removes the centralizing force of entitlements that must be reissued on short time scales determined by the cryptoperiod of the Issuer keys, rather than by the entitlement's legal requirements. Such cryptoperiod-driven reissuance essentially forces citizens to keep interacting with, and relying on, the State to use the entitlements. Such reliance would effectively defeat citizen control over their digital identity. Therefore, such reliance would conflict with the legal requirements set forth in the SEDI legislation.
 
 Importantly, perpetually verifiable issuance implies that the issuance may be authenticated in perpetuity and that any entitlement issued, such as authorization to access resources, may also be verified in perpetuity. This perpetual verifiability of authentic issuance is independent of the authorization's active period. An entitlement may expire or be revoked, but its authentic issuance remains verifiable despite key rotations. In contrast, issuances whose authenticity depends on a given key state (and therefore does not survive a key rotation) are vulnerable to forgery should the key be compromised and therefore have, at best, ephemeral authenticity.
+
+### Terminology in this guide
+
+- ***Citizen*** means anyone who receives a SEDI entitlement. In some cases the person may not be a legal citizen (for example, a visitor or temporary resident). When more specificity is required, the guide qualifies the status. Fields in a citizen's core identity ACDC provide citizenship or legal-presence status.
+- ***State*** (capitalized) means the State of Utah, or another state running a SEDI program using the ACDCs outlined in this guide.
+- ***Entitlement*** means an ACDC issued by the State or one of its delegated agents—a credential, license, authorization, or similar instrument.
+
+### What this part covers
+
+| Section | Contents |
+|---------|----------|
+| [Root-of-Trust and Chain-of-Authority](#root-of-trust-and-chain-of-authority) | Root AID, ACDC-based delegation through Organizational Units and Issuing Agents, and the identity-assurance binding of a natural person to an AID |
+| [Infrastructure](#infrastructure) | Abstract KERI and ACDC infrastructure roles (witnesses, watchers, registrars, observers); Part 2 maps these to concrete services |
+| [ACDC Graduated Disclosure](#acdc-graduated-disclosure) | Nested partial disclosure and selective disclosure as used by SEDI entitlements |
+| [SEDI ACDC Schemas](#sedi-acdc-schemas) | Schemas for organizational units, issuing agents, core identity, residence, age, biometrics, guardianship, presentations, AID replacement, and proofing receipts |
+| [Bulk Updates and Anchoring](#sedi-bulk-updates-and-anchoring-using-sit-smt-and-a-master-registry) | Efficient anchoring of many registry events with SITs and a master registry, while preserving herd privacy |
+| [SEDI ACDC Usage Examples](#sedi-acdc-usage-examples) | IPEX issuance and presentation examples built on the schemas |
 
 ## Root-of-Trust and Chain-of-Authority
 
@@ -62,6 +101,8 @@ The schema along with an example ACDC for the IAL3 proofing session receipt is p
 
 ## Infrastructure
 
+The diagrams below show the abstract infrastructure roles. [Part 2: KERI Infrastructure Stack](keri_stack_guide.md) maps those roles to concrete KERI Foundation services (witnesses, watchers, mailbox, registrar, observer, and boot), and [Part 3: Deploying the KERI Stack](deployment_guide.md) explains how to deploy them on any host platform.
+
 ### KERI Infrastructure
 
 ![KERI_Infrastructure](assets/KERI_Infrastructure.png)
@@ -96,7 +137,7 @@ To clarify, ACDCs that do not have dynamic state, i.e., are non-revocable but ma
 
 Cache timing and refresh design becomes part of the ecosystem governance framework to account for applications where a Verifier might not be able to update its cached copy of the registry state for some time (hours or days). The legal policy in those cases needs to be defined.
 
-The diagram above shows two infrastructure services relevant to ACDC dynamic state registries. The first is a Registrar service. This service is maintained by any Issuer of any ACDCs with dynamic state. The second is an Observer network. Verifiers of ACDCs with dynamic state maintain this. The Observer network caches ACDC state with a cache refresh period (which may be specific to a given ACDC type, as determined by its Ecosystem Governance Framework). When a Verifier receives a presentation from a Citizen of a SEDI ACDC or graph (chain) of ACDCs where any have dynamic state and hence have a registry, the Verifier consults the observer network to find the latest state for that ACDC so presented. 
+The diagram above shows two infrastructure services relevant to ACDC dynamic state registries. The first is a Registrar service. This service is maintained by any Issuer of any ACDCs with dynamic state: it hosts the issuer's unpublished registry events, builds and publishes bulk updates after the issuer anchors a seal in its KEL, and observers sync only published batches. The second is an Observer network. Verifiers of ACDCs with dynamic state maintain this. The Observer network caches ACDC state with a cache refresh period (which may be specific to a given ACDC type, as determined by its Ecosystem Governance Framework). When a Verifier receives a presentation from a Citizen of a SEDI ACDC or graph (chain) of ACDCs where any have dynamic state and hence have a registry, the Verifier consults the observer network to find the latest state for that ACDC so presented. Concrete service APIs and the publish sequence are in [Part 2](keri_stack_guide.md#publishing-credential-status-through-bulk-updates). 
 
 Suppose, for example, that driver's licenses have a validity resolution of one day. That means a revoked driver's license is invalid for the next 24-hour period beginning at midnight on the day the State issues the revocation event. The revocation takes effect the next day. This is the revocation date. To catch any driver's license revocations without loss, the observer contacted by that Verifier must refresh its caches at midnight each day.  Then, even if a network outage occurs during the next 24-hour period, the observer will correctly report the revocation state. Special allowance may be made for law enforcement operating in network-denied environments that prevent them from updating their observer caches for periods longer than 24 hours.
 
