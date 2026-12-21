@@ -4682,3 +4682,38 @@ The Age artifact is the Ward's Age ACDC issued by Issuing Agent B—not the Age 
 ```
 
 The Social artifact is the full Social Access Authorization ACDC Example. The Guardian ACDC, the Ward's Core Identity ACDC Example (Citizen as Ward), Issuing Agent B (for Age), Issuing Agent A (for Guardian), and the Organizational Unit travel as supporting artifacts along the `guardian`, `coreIdentity`, `utahAgent`, and `orgUnit` edges.
+
+### Which Example to Follow for Each Schema
+
+The five examples above teach the patterns; they do not repeat every schema. Each schema follows one of those patterns. The keripy tests listed are runnable references in [`tests/sedi`](https://github.com/WebOfTrust/keripy/tree/main/tests/sedi): `test_sedi.py::test_sedi_acdcs` builds every schema's ACDC (the fixtures behind the schema examples in this guide), and `test_ipex_sedi.py` runs them through IPEX.
+
+| Schema | Pattern to follow | Notes | keripy reference |
+|--------|-------------------|-------|------------------|
+| Organizational Unit | Example 1 (full-disclosure issuance with a registry) | Issued by the Root AID | `test_sedi_acdcs` |
+| Issuing Agent | Issuing Agent delegations | Issued by the Organizational Unit; also the artifact that anchors authority in later presentations | `test_sedi_acdcs` |
+| Identity Assurance Receipt | Example 2 (registry-less, signed by the Proofing Agent) | No `rd`; authenticated by the Proofer's signature | `test_signed_iar_through_ipex` |
+| Core Identity | Example 3 (full-disclosure issuance); Example 4 (nested in a presentation) | Declares a presentation registry (`a.rd`) | `test_core_sedi_offer_to_admit_flow_with_interleaved_kel_events` |
+| Age | Example 4 (partial disclosure of one aggregate element) | Edges to Core; may be issued by a different Issuing Agent than Core (Example 5) | `test_selective_sedi_grant_does_not_leak_hidden_fields` |
+| Residence | Example 3 to issue; Example 4 or 5 to present, with Core, Agent, and Unit as supporting artifacts | Every node that declares `rd` must carry its own presentation evidence; see [What a Verifier Must Reject](#what-a-verifier-must-reject) | `test_residence_sedi_supporting_dag_through_ipex` |
+| High Resolution Facial Image | Example 3 to issue; Example 4 to present | Issued by an Issuing Agent to the Citizen | `test_sedi_acdcs` |
+| Guardian | Example 3 to issue; Example 5 shows it as a supporting artifact | Issued by an Organizational Unit, authorizing a Citizen AID as Guardian of a ward AID | `test_sedi_acdcs` |
+| Social Access Authorization | Example 3 to issue (the Guardian is Issuer); Example 5 to present | Edges to the Guardian ACDC | `test_gal_and_wyn_bespoke_sedi_dags_through_ipex` |
+| Bespoke Combined Presentation | Example 5 | Holder is both Issuer and Issuee; `I2I` edges; no issuance registry. The Residence plus Guardian variant (Gal) follows the same construction as the Age plus Social Access variant (Wyn) | `test_gal_and_wyn_bespoke_sedi_dags_through_ipex` |
+| Replacement AID | Example 3 (issuance by an Issuing Agent) | Issuee is the new AID; `obsolete` names the AID it replaces; `I2I` edge to the Issuing Agent. Built in the fixture that replaces Wyn's AID with Ryn's | `test_sedi_acdcs` |
+
+### What a Verifier Must Reject
+
+The examples above show the successful path. An implementation that verifies SEDI presentations must also refuse the cases below. Each is exercised by a keripy test in `test_ipex_sedi.py`; the keripy IPEX handlers enforce them, and a verifier built on other code must reproduce them. In every Grant refusal below, the Grant is not saved, not escrowed, and the verifier's application is never notified. The one exception is the final row, where the Grant is held in escrow.
+
+| Condition | Required outcome | keripy test |
+|-----------|------------------|-------------|
+| A credential does not validate against its schema (SAID-identified, as in the [Schema Table](#schema-table)) | Issuer: refuse to issue and leave the registry unchanged. Verifier: refuse the Grant even when the issuer's registry events are themselves valid | `test_sedi_issuer_rejects_schema_invalid_credential`, `test_ipex_v2_rejects_schema_invalid_sedi_with_valid_issuer_registry` |
+| The authority chain is not disclosed (a Core presented without its Issuing Agent and Organizational Unit artifacts) | Refuse. Issuance authenticity is only established by walking the chain back to the Root AID | `test_core_sedi_rejects_missing_authority_chain` |
+| The presentation evidence is bound to a different Grant | Refuse. A presentation registry proof binds one Grant SAID; it cannot be reused for another message | `test_sedi_rejects_presentation_proof_for_different_grant` |
+| A node declares a presentation registry (`rd`) but carries only its issuer proof | Refuse. Every node that declares `rd` needs its own presentation evidence, including a nested Core whose `a.rd` the origin does not declare | `test_residence_sedi_requires_every_rd_node_to_bind_grant`, `test_residence_sedi_uses_nested_core_presentation_registry` |
+| An edge operator such as `I2I` does not hold (the edge declares an issuer/issuee relationship between nodes that is false) | Refuse permanently, even when every proof is present and authentic | `test_residence_sedi_rejects_invalid_issuee_relationship` |
+| KEL evidence referenced by a presentation proof has not yet arrived | **Escrow, do not refuse.** Hold the complete Grant until the referenced KEL event arrives, then replay it and accept | `test_sedi_grant_escrows_for_presentation_anchor` |
+
+Two further behaviors matter for any long-running exchange. Key rotations by the Holder or the Verifier between messages must not break verification: each side synchronizes only the new KEL events (`test_sedi_flow_survives_holder_and_verifier_rotations`, `test_core_sedi_offer_to_admit_flow_with_interleaved_kel_events`). And selective disclosure must not leak: hidden fields stay as digests on the wire, never as plaintext in an artifact the Verifier did not ask for (`test_selective_sedi_grant_does_not_leak_hidden_fields`).
+
+The refuse-versus-escrow distinction is the one implementers most often get wrong. "I cannot verify this yet because evidence is missing" is escrow. "I have all the evidence and it fails" is a permanent refusal.
