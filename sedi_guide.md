@@ -48,6 +48,7 @@ This document (part 1) covers the following:
 | [Infrastructure](#infrastructure) | Abstract KERI and ACDC infrastructure roles (witnesses, watchers, registrars, observers); Part 2 maps these to concrete services |
 | [ACDC Graduated Disclosure](#acdc-graduated-disclosure) | Nested partial disclosure and selective disclosure as used by SEDI entitlements |
 | [SEDI ACDC Schemas](#sedi-acdc-schemas) | Schemas for organizational units, issuing agents, core identity, residence, age, biometrics, guardianship, presentations, AID replacement, and proofing receipts |
+| [Bulk Issuance](#sedi-bulk-issuance) | How a Citizen authorizes the State to bulk-issue copies of a SEDI ACDC to a set of Citizen AIDs, and the Bulk Issuance Authorization schema |
 | [Bulk Updates and Anchoring](#sedi-bulk-updates-and-anchoring-using-sit-smt-and-a-master-registry) | Efficient anchoring of many registry events with SITs and a master registry, while preserving herd privacy |
 | [SEDI ACDC Usage Examples](#sedi-acdc-usage-examples) | IPEX issuance and presentation examples built on the schemas |
 
@@ -405,6 +406,7 @@ The following table provides the schema ID  `$id` field and a description. ACDCs
 | EGcqmkrnaQz8F1PEekLOaySiW-uDaJ0SfoqtSuqCvEif | SEDI Bespoke Combined Presentation |
 | EPVlX-S-eWERGiXJmb7FcW75I4J08ptQ-jGglq4VRwou | SEDI AID Replacement |
 | EFAB6k77bXHs6bg9PORW7UYF79GD_OuEcEjmBpwhcfRN | SEDI Identity Assurance Proofing Session Receipt |
+| EFcC48RyJKClqRrjRaIX3kiBTcmQOM0e2JiFoxv2EuJ2 | SEDI Bulk Issuance Citizen to State Authorization |
 
 
 
@@ -4938,6 +4940,7 @@ The five examples above teach the patterns; they do not repeat every schema. Eac
 | Social Access Authorization | Example 3 to issue (the Guardian is Issuer); Example 5 to present | Edges to the Guardian ACDC | `test_gal_and_wyn_bespoke_sedi_dags_through_ipex` |
 | Bespoke Combined Presentation | Example 5 | Holder is both Issuer and Issuee; `I2I` edges; no issuance registry. The Residence plus Guardian variant (Gal) follows the same construction as the Age plus Social Access variant (Wyn) | `test_gal_and_wyn_bespoke_sedi_dags_through_ipex` |
 | Replacement AID | Example 3 (issuance by an Issuing Agent) | Issuee is the new AID; `obsolete` names the AID it replaces; `I2I` edge to the Issuing Agent. Built in the fixture that replaces Wyn's AID with Ryn's | `test_sedi_acdcs` |
+| Bulk Issuance Authorization | [SEDI Bulk Issuance](#sedi-bulk-issuance), using Example 3's issuance exchange on `/bulk` IPEX routes | Citizen's primary AID is Issuer and a State Issuing Agent is Issuee; `aids` (and optional `prds`) list the bulk-issued AIDs from `index`; the `primary` edge (`I2I`) names the SEDI ACDC type to bulk-issue. The State then offers to each listed AID, and each agree is signed by that AID | `test_sedi_acdcs` |
 
 ### What a Verifier Must Reject
 

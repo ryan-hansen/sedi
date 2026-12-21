@@ -424,7 +424,7 @@ Static proof of issuance (the issuer KEL slice and anchors carried in the holder
 | Static perpetual proof-of-issuance at presentation | Wallet carries issuer KEL slices and anchors; percolated discovery with no registrar phone-home |
 | Dynamic status (revocation, registry state) | Issuer tooling creates events and runs stage / anchor / finalize on the **registrar**; verifiers query **observer** caches per governance refresh policy |
 | Bulk anchoring of many registry events | Registrar `stageBulk` SIT; the hosted issuer Hab anchors the returned seal in its KEL; `finalizeBulk` publishes; observers sync `publishedBatches` |
-| Bulk issuance of many credentials to many AIDs | Sequential issuance over IPEX (apply plus metadata ACDC naming the issuee AID); each credential's registry is a child registry committed by a bulk batch |
+| Bulk issuance of many credentials to many AIDs | The Citizen's primary AID issues a Bulk Issuance Authorization ACDC to the State over IPEX `/bulk` routes, listing the bulk-issued AIDs; the State then runs `/ipex/offer/bulk` to each AID and each `/ipex/agree/bulk` is signed by that AID (see [Part 1: SEDI Bulk Issuance](sedi_guide.md#sedi-bulk-issuance)). Each bulk-issued credential's registry is a child registry committed by a bulk batch |
 | Anti-correlation at point of validation | Verifier to **observer** only; published-only state mixed by the bulk-update window and vacuous events |
 | Asynchronous IPEX issuance and presentation when peers are offline | **Mailbox** store-and-forward after Boot allocation |
 | First-time infrastructure discovery for a new wallet | **kf-boot** bootstrap configuration plus onboarding and account allocation |
